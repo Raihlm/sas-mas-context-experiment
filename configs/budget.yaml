@@ -1,0 +1,7 @@
+# Filled in after Stage 0 (model screening). Values marked null are not decided yet.
+token_budget_B: null        # 90th percentile of SAS token use per instance on the screening set
+step_cap: null              # maximum agent steps per run
+explorer_share: null        # MAS: share of B the explorer may use
+mask_window: 10             # SAS + masking: keep tool outputs of the last 10 steps (Lindenbauer et al.)
+temperature: 0.0
+sample_size_N: 100          # floor 50 if the measured cost does not allow 100

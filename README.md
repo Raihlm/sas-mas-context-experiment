@@ -1,0 +1,72 @@
+# sas-mas-context
+
+Code for *Context or Coordination? Disentangling Single- and Multi-Agent LLM Performance in Repository-Level Issue Resolution under Low-Cost Settings*.
+
+The experiment compares three conditions on the same SWE-bench Verified issues, with the same model, tools, and token budget:
+
+| Condition | What it is |
+|---|---|
+| SAS | One mini-SWE-agent loop; its context grows over the run |
+| MAS | Explorer (read-only) writes a hand-off, then an editor starts fresh and fixes the bug |
+| SAS + masking | SAS, but tool outputs older than the last 10 steps are replaced by a placeholder |
+
+## Status
+
+| Step | Script | Status |
+|---|---|---|
+| 1. EDA of SWE-bench Verified | `python -m src.dataset eda` | Ready, run it |
+| 2. Draw screening (20) and experiment (100) samples | `python -m src.dataset sample` | Ready, run it |
+| 3. Stage 1: context demand from public trajectories | `src/stage1.py` | Next |
+| 4. Stage 0: model screening (SAS on 20 issues) | `src/run.py --condition sas` | Next |
+| 5. Stage 2: three conditions | `src/conditions/*.py`, `src/run.py` | Later |
+| 6. Evaluation | `eval/evaluate.sh` | Later |
+| 7. Analysis RQ1–RQ3 | `analysis/` | Later |
+
+## Setup
+
+```bash
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+```
+
+## Step 1 and 2: EDA and sampling
+
+```bash
+python -m src.dataset eda       # downloads Verified from HuggingFace, writes results/eda/report.md + charts
+python -m src.dataset sample    # writes data/screening_20.json and data/sample_100.json
+```
+
+Options:
+
+- `--n 50` draws a smaller experiment sample (floor of 50, see Methodology Section A).
+- `--local path/to/verified.parquet` uses a local copy if HuggingFace is slow or blocked.
+
+The seed (`20261213`) is fixed in `src/dataset.py`. Do not change it after the samples are drawn: the instance IDs in `data/` are what the paper reports.
+
+### How the samples are drawn
+
+1. 20 screening instances are drawn first, stratified by difficulty (8 easy, 10 medium, 2 hard). They are only used to choose the model and are excluded from the experiment.
+2. 100 experiment instances are drawn from the remaining 480, stratified in proportion to the full Verified set (39 easy, 52 medium, 9 hard). The labels "1-4 hours" and ">4 hours" are merged into "hard".
+3. `sample` prints a table comparing the sample with Verified, as a check that the sample is representative.
+
+## Repository layout
+
+```
+configs/      model.yaml, budget.yaml, prompts/  (frozen after Stage 0)
+data/         screening_20.json, sample_100.json, stage1/
+src/          dataset.py, stage1.py, run.py, budget.py, llm.py, metrics.py, conditions/
+eval/         evaluate.sh (sb-cli or local harness)
+analysis/     notebooks and rq1.py, rq2.py, rq3.py
+results/      eda/, runs/<condition>/<instance_id>.traj.json
+tests/        make_fake_verified.py (fake data to test code offline)
+```
+
+## Testing without internet
+
+```bash
+python tests/make_fake_verified.py
+python -m src.dataset eda --local tests/fake_verified.jsonl
+```
+
+The fake data has the same columns and difficulty counts as Verified but random values. Delete `results/eda` and `data/*.json` afterwards so fake outputs are never mixed with real ones.

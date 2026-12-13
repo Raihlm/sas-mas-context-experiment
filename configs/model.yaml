@@ -1,0 +1,10 @@
+# Frozen after Stage 0. Screening candidates are listed here first; the selected one is marked.
+price_cap_usd_per_million:  # Methodology Section C: [price cap], fill in before screening
+  input: null
+  output: null
+min_context_window: null
+candidates:
+  - name: qwen3-32b
+    provider: null
+    note: 15-17% on Verified in two papers (Raju et al.; Lindenbauer et al.)
+selected: null
