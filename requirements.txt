@@ -9,3 +9,4 @@ statsmodels>=0.14
 mini-swe-agent==2.4.6
 pytest>=8
 sb-cli>=0.1.5
+swebench==4.1.0
