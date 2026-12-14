@@ -1,7 +1,13 @@
-"""Evaluate run outputs with SWE-bench's cloud harness (sb-cli) and summarise screening.
+"""Evaluate run outputs with the SWE-bench harness and summarise screening.
 
 A patch only counts as resolved when the instance's FAIL_TO_PASS and PASS_TO_PASS tests all pass.
-sb-cli runs those tests on SWE-bench's servers, so no extra Docker images are needed locally.
+Two ways to run those tests:
+  --local  official harness (swebench 4.1.0) in local Docker. Reuses the instance images already
+           pulled for the agent runs (docker.io/swebench/sweb.eval.x86_64.*), no account needed.
+  default  sb-cli: SWE-bench's cloud harness. Needs a SWEBENCH_API_KEY (see below).
+
+Local evaluation (recommended while sb-cli key generation fails):
+    python -m src.evaluate run results/runs/screening/gemini-3.1-flash-lite --local
 
 Setup (once):
     sb-cli gen-api-key you@example.com        # key is printed, verification code arrives by email
@@ -42,7 +48,22 @@ def sb_cli(*args: str) -> None:
     subprocess.run(cmd, check=True)
 
 
+def harness_local(preds: Path, run_id: str, eval_dir: Path) -> None:
+    # Run from eval_dir so the harness's logs/ folder stays inside the run. cache_level "instance"
+    # keeps the instance images, which the other screening models reuse.
+    cmd = [sys.executable, "-m", "swebench.harness.run_evaluation",
+           "--dataset_name", "princeton-nlp/SWE-bench_Verified", "--split", SPLIT,
+           "--predictions_path", str(preds.resolve()), "--run_id", run_id,
+           "--namespace", "swebench", "--cache_level", "instance",
+           "--max_workers", "1", "--report_dir", "."]
+    subprocess.run(cmd, check=True, cwd=eval_dir)
+
+
 def find_report(eval_dir: Path, run_id: str) -> Path | None:
+    # local harness: <model with / -> __>.<run_id>.json ; sb-cli: swe-bench_verified__test__<run_id>.json
+    local = sorted(eval_dir.glob(f"*.{run_id}.json"))
+    if local:
+        return local[-1]
     hits = sorted(eval_dir.glob(f"{SUBSET}__{SPLIT}__{run_id}*.json"))
     hits = [h for h in hits if not h.name.endswith(".response.json")]
     return hits[-1] if hits else None
@@ -60,12 +81,17 @@ def last_rows(summary_csv: Path) -> pd.DataFrame:
     return pd.read_csv(summary_csv).drop_duplicates("instance_id", keep="last").set_index("instance_id")
 
 
-def evaluate_run(run_dir: Path, run_id: str | None, resubmit: bool) -> pd.DataFrame:
+def evaluate_run(run_dir: Path, run_id: str | None, resubmit: bool, local: bool = False) -> pd.DataFrame:
     run_id = run_id or f"{run_dir.parent.name}-{run_dir.name}"
     eval_dir = run_dir / "eval"
     eval_dir.mkdir(exist_ok=True)
     report = find_report(eval_dir, run_id)
-    if report is None or resubmit:
+    if (report is None or resubmit) and local:
+        harness_local(run_dir / "preds.json", run_id, eval_dir)
+        report = find_report(eval_dir, run_id)
+        if report is None:
+            sys.exit(f"Harness finished but no report was found in {eval_dir}")
+    elif report is None or resubmit:
         sb_cli("submit", SUBSET, SPLIT, "--predictions_path", str(run_dir / "preds.json"),
                "--run_id", run_id, "--output_dir", str(eval_dir))
         report = find_report(eval_dir, run_id)
@@ -119,12 +145,13 @@ def main() -> None:
     r = sub.add_parser("run", help="evaluate one run folder with sb-cli")
     r.add_argument("run_dir", type=Path)
     r.add_argument("--run-id", help="sb-cli run id (default: <parent>-<folder>, e.g. screening-gemini-3.1-flash-lite)")
-    r.add_argument("--resubmit", action="store_true", help="submit again even if a report exists")
+    r.add_argument("--resubmit", action="store_true", help="evaluate again even if a report exists")
+    r.add_argument("--local", action="store_true", help="run the official harness in local Docker instead of sb-cli")
     t = sub.add_parser("table", help="screening table across evaluated runs")
     t.add_argument("folder", type=Path)
     args = ap.parse_args()
     if args.cmd == "run":
-        evaluate_run(args.run_dir, args.run_id, args.resubmit)
+        evaluate_run(args.run_dir, args.run_id, args.resubmit, args.local)
     else:
         table(args.folder)
 

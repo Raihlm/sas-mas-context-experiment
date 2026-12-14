@@ -103,8 +103,15 @@ The fake data has the same columns and difficulty counts as Verified but random 
 
 ### Step 5: evaluate and compare screening runs
 
-A patch counts as resolved only when all FAIL_TO_PASS and PASS_TO_PASS tests pass. Evaluation runs on
-SWE-bench's servers through sb-cli (free API key, per-account quota):
+A patch counts as resolved only when all FAIL_TO_PASS and PASS_TO_PASS tests pass.
+
+Local (official harness, swebench 4.1.0, reuses the Docker images pulled for the runs, no account):
+
+```bash
+python -m src.evaluate run results/runs/screening/gemini-3.1-flash-lite --local
+```
+
+Or on SWE-bench's servers through sb-cli (free API key, per-account quota):
 
 ```bash
 sb-cli gen-api-key you@example.com      # then set SWEBENCH_API_KEY and verify with the emailed code
