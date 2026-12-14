@@ -1,0 +1,17 @@
+Spearman correlations across 500 instances:
+              steps_demand  cost_demand  solve_rate
+steps_demand          1.00         0.95       -0.59
+cost_demand           0.95         1.00       -0.63
+solve_rate           -0.59        -0.63        1.00
+
+Pooled solve rate by within-model step quintile (1 = fewest steps):
+q
+1    0.715
+2    0.676
+3    0.601
+4    0.519
+5    0.385
+
+Within-instance test (logit with model and instance fixed effects,
+457 instances with mixed outcomes, 18688 runs):
+  coef of log relative steps = 0.049 (SE 0.043); odds ratio per doubling of steps = 1.03
