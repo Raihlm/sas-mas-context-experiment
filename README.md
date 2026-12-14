@@ -52,13 +52,24 @@ The seed (`20261213`) is fixed in `src/dataset.py`. Do not change it after the s
 
 ## Step 4: model screening (Stage 0)
 
-Needs Docker running and an API key for the provider (for example `OPENROUTER_API_KEY` or `OPENAI_API_KEY`).
-Candidates and their leaderboard numbers are in `configs/model.yaml`.
+Needs Docker running. Candidates are in `configs/model.yaml`; screening starts with free and local models.
 
 ```bash
-python -m src.run --condition sas --instances data/screening_20.json \
-    --model openrouter/openai/gpt-oss-120b --out results/runs/screening/gpt-oss-120b
+# Gemini free tier: put GEMINI_API_KEY in your environment (key from Google AI Studio)
+# 1. smoke test on one instance first
+python -m src.run --condition sas --instances data/screening_20.json --free --limit 1 \
+    --model gemini/gemini-3.1-flash-lite --out results/runs/screening/gemini-3.1-flash-lite
+# 2. then all 20 (instances already done are skipped)
+python -m src.run --condition sas --instances data/screening_20.json --free \
+    --model gemini/gemini-3.1-flash-lite --out results/runs/screening/gemini-3.1-flash-lite
+
+# Local Qwen through Ollama (Ollama must be running); raise the context window or the agent breaks
+python -m src.run --condition sas --instances data/screening_20.json --free --limit 1 \
+    --model ollama_chat/qwen3.5 --model-kwargs '{"num_ctx": 32768}' --out results/runs/screening/qwen3.5-local
 ```
+
+`--free` turns off LiteLLM's price lookup (it does not know free or local models and would stop the run);
+cost is computed afterwards from the token counts. Keep `--workers 1` on free tiers.
 
 Each run writes a trajectory per instance, `preds.json` (patches for evaluation), and `summary.csv`
 with exit status, model calls, input and output tokens, peak context, cost, and time. Rerunning the same

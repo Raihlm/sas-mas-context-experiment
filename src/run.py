@@ -9,6 +9,12 @@ Outputs in --out:
     preds.json                              patches, input for SWE-bench evaluation
     summary.csv                             one row per instance: exit status, calls, tokens, cost, time
 
+Free and local models (screening without spending):
+    python -m src.run --condition sas --instances data/screening_20.json --free \
+        --model gemini/gemini-3.1-flash-lite --out results/runs/screening/gemini-3.1-flash-lite
+    python -m src.run --condition sas --instances data/screening_20.json --free \
+        --model ollama_chat/qwen3.5 --model-kwargs '{"num_ctx": 32768}' --out results/runs/screening/qwen3.5-local
+
 Uses mini-SWE-agent's SWE-bench setup unchanged (prompts, Docker images, bash-only tool) so results
 are comparable with the public Bash Only leaderboard. Requires Docker and an API key for the model
 (e.g. OPENROUTER_API_KEY). Only the SAS condition exists so far; MAS and masking come next.
@@ -60,10 +66,16 @@ def load_instances(ids_file: Path, local: str | None) -> list[dict]:
 
 
 def build_config(args) -> dict:
+    model_kwargs = {"temperature": args.temperature, **json.loads(args.model_kwargs)}
     overrides = {
-        "model": {"model_name": args.model, "model_kwargs": {"temperature": args.temperature}},
+        "model": {"model_name": args.model, "model_kwargs": model_kwargs},
         "agent": {"step_limit": args.step_limit, "cost_limit": args.cost_limit},
     }
+    if args.free:
+        # Free or local models have no price in LiteLLM's registry; mini-SWE-agent would stop with an error.
+        # Cost is computed later from token counts and the price list instead. cost_limit 0 = no cost stop.
+        overrides["model"]["cost_tracking"] = "ignore_errors"
+        overrides["agent"]["cost_limit"] = 0
     return recursive_merge(get_config_from_spec(str(SWEBENCH_CONFIG)), overrides)
 
 
@@ -119,13 +131,20 @@ def main() -> None:
     ap.add_argument("--step-limit", type=int, default=250, help="mini-SWE-agent default is 250")
     ap.add_argument("--cost-limit", type=float, default=3.0, help="USD per instance, safety stop")
     ap.add_argument("--temperature", type=float, default=0.0)
-    ap.add_argument("--workers", type=int, default=1)
+    ap.add_argument("--workers", type=int, default=1, help="keep 1 on free tiers to respect rate limits")
+    ap.add_argument("--free", action="store_true",
+                    help="free/local model: skip LiteLLM price lookup and the cost stop")
+    ap.add_argument("--model-kwargs", default="{}",
+                    help='extra JSON passed to the API, e.g. \'{"num_ctx": 32768}\' for Ollama')
     ap.add_argument("--local", help="local .parquet/.jsonl copy of Verified")
     ap.add_argument("--redo", action="store_true", help="rerun instances already in summary.csv")
+    ap.add_argument("--limit", type=int, default=0, help="only the first N instances (smoke test)")
     args = ap.parse_args()
 
     args.out.mkdir(parents=True, exist_ok=True)
     instances = load_instances(args.instances, args.local)
+    if args.limit:
+        instances = instances[: args.limit]
     done = set()
     if (args.out / "summary.csv").exists() and not args.redo:
         with (args.out / "summary.csv").open() as f:
