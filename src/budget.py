@@ -9,10 +9,16 @@ BudgetedAgent is mini-SWE-agent's DefaultAgent with three additions, all done by
    calls, not the final context length, because the agent resends its context at every step.
    The call that crosses B is still counted, so a run can end slightly above B.
 3. Peak context: the largest `prompt_tokens` of any call, used as the manipulation check.
+4. Optional pacing (`min_call_interval`): waits so model calls start at least that many seconds apart,
+   shared across threads. Keeps free tiers under their requests-per-minute limit instead of
+   hitting HTTP 429 and relying on retries. It changes timing only, not what the agent sees.
 
 The same class is reused by every condition so the accounting is identical across conditions.
 """
 from __future__ import annotations
+
+import threading
+import time
 
 from minisweagent.agents.default import DefaultAgent
 from minisweagent.exceptions import FormatError, LimitsExceeded
@@ -28,9 +34,13 @@ def _usage(message: dict) -> tuple[int, int]:
 
 
 class BudgetedAgent(DefaultAgent):
-    def __init__(self, *args, token_budget: int = 0, **kwargs):
+    _pace_lock = threading.Lock()
+    _last_call = 0.0  # monotonic time of the last model call, shared by all agents in this process
+
+    def __init__(self, *args, token_budget: int = 0, min_call_interval: float = 0.0, **kwargs):
         super().__init__(*args, **kwargs)
         self.token_budget = token_budget
+        self.min_call_interval = min_call_interval
         self.tokens_in = 0
         self.tokens_out = 0
         self.peak_prompt_tokens = 0
@@ -57,6 +67,7 @@ class BudgetedAgent(DefaultAgent):
                     "extra": {"exit_status": "TokenBudgetExceeded", "submission": ""},
                 }
             )
+        self._pace()
         try:
             message = super().query()
         except FormatError as e:
@@ -65,6 +76,15 @@ class BudgetedAgent(DefaultAgent):
             raise
         self._record(message)
         return message
+
+    def _pace(self) -> None:
+        if self.min_call_interval <= 0:
+            return
+        with BudgetedAgent._pace_lock:
+            wait = BudgetedAgent._last_call + self.min_call_interval - time.monotonic()
+            if wait > 0:
+                time.sleep(wait)
+            BudgetedAgent._last_call = time.monotonic()
 
     def token_stats(self) -> dict:
         return {
