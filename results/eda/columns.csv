@@ -1,0 +1,25 @@
+,dtype,example
+repo,str,astropy/astropy
+instance_id,str,astropy__astropy-12907
+base_commit,str,d16bfe05a744909de4b27f5875fe0d4ed41ce607
+patch,str,diff --git a/astropy/modeling/separable.py b/astropy/modelin
+test_patch,str,diff --git a/astropy/modeling/tests/test_separable.py b/astr
+problem_statement,str,Modeling's `separability_matrix` does not compute separabili
+hints_text,str,
+created_at,str,2022-03-03T15:14:54Z
+version,str,4.3
+FAIL_TO_PASS,str,"[""astropy/modeling/tests/test_separable.py::test_separable[c"
+PASS_TO_PASS,str,"[""astropy/modeling/tests/test_separable.py::test_coord_matri"
+environment_setup_commit,str,298ccb478e6bf092953bca67a3d29dc6c35f6752
+difficulty,str,15 min - 1 hour
+stratum,str,medium
+issue_chars,int64,1246
+issue_words,int64,158
+n_fail_to_pass,int64,2
+n_pass_to_pass,int64,13
+gold_files,int64,1
+gold_lines_added,int64,1
+gold_lines_removed,int64,1
+gold_lines_changed,int64,2
+has_hints,bool,False
+year,int32,2022

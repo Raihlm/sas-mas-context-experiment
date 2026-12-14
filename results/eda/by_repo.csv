@@ -1,0 +1,13 @@
+repo,instances,share_%
+django/django,231,46.2
+sympy/sympy,75,15.0
+sphinx-doc/sphinx,44,8.8
+matplotlib/matplotlib,34,6.8
+scikit-learn/scikit-learn,32,6.4
+astropy/astropy,22,4.4
+pydata/xarray,22,4.4
+pytest-dev/pytest,19,3.8
+pylint-dev/pylint,10,2.0
+psf/requests,8,1.6
+mwaskom/seaborn,2,0.4
+pallets/flask,1,0.2

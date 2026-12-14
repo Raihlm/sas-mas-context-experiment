@@ -1,0 +1,4 @@
+stratum,issue_words,n_fail_to_pass,n_pass_to_pass,gold_files,gold_lines_changed
+easy,121.5,1.0,43.5,1.0,4.0
+medium,153.0,1.0,53.0,1.0,9.0
+hard,207.0,2.0,66.0,2.0,37.0

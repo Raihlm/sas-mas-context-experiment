@@ -1,0 +1,33 @@
+{
+  "dataset": "princeton-nlp/SWE-bench_Verified",
+  "seed": 20261213,
+  "note": "Stage 0 model screening; excluded from Stage 2",
+  "n": 20,
+  "by_stratum": {
+    "easy": 8,
+    "medium": 10,
+    "hard": 2
+  },
+  "instance_ids": [
+    "astropy__astropy-14995",
+    "django__django-10554",
+    "django__django-11095",
+    "django__django-11133",
+    "django__django-11848",
+    "django__django-13121",
+    "django__django-13809",
+    "django__django-13820",
+    "django__django-14017",
+    "django__django-14608",
+    "django__django-14787",
+    "django__django-15268",
+    "django__django-15916",
+    "psf__requests-1142",
+    "pydata__xarray-4687",
+    "scikit-learn__scikit-learn-13142",
+    "sphinx-doc__sphinx-10435",
+    "sphinx-doc__sphinx-9591",
+    "sympy__sympy-13031",
+    "sympy__sympy-23950"
+  ]
+}

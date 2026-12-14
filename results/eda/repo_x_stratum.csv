@@ -1,0 +1,13 @@
+repo,easy,medium,hard
+astropy/astropy,4,15,3
+django/django,92,117,22
+matplotlib/matplotlib,15,19,0
+mwaskom/seaborn,0,2,0
+pallets/flask,1,0,0
+psf/requests,6,2,0
+pydata/xarray,5,15,2
+pylint-dev/pylint,3,5,2
+pytest-dev/pytest,8,8,3
+scikit-learn/scikit-learn,13,18,1
+sphinx-doc/sphinx,22,17,5
+sympy/sympy,25,43,7
