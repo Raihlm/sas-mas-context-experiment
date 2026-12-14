@@ -25,13 +25,15 @@ import argparse
 import concurrent.futures
 import csv
 import json
+import subprocess
 import threading
 import time
 from pathlib import Path
 
 from minisweagent.config import builtin_config_dir, get_config_from_spec
 from minisweagent.models import get_model
-from minisweagent.run.benchmarks.swebench import get_sb_environment, update_preds_file
+from minisweagent.run.benchmarks.swebench import (get_sb_environment, get_swebench_docker_image_name,
+                                                  update_preds_file)
 from minisweagent.utils.serialize import recursive_merge
 
 from src.budget import BudgetedAgent
@@ -76,6 +78,10 @@ def build_config(args) -> dict:
         # Cost is computed later from token counts and the price list instead. cost_limit 0 = no cost stop.
         overrides["model"]["cost_tracking"] = "ignore_errors"
         overrides["agent"]["cost_limit"] = 0
+    # mini-SWE-agent starts each container with a 120 s timeout that also covers an implicit image pull.
+    # SWE-bench images are several GB, so a first-time pull exceeds it. Images are pre-pulled in main();
+    # this longer limit is only a fallback.
+    overrides["environment"] = {"pull_timeout": args.pull_timeout}
     return recursive_merge(get_config_from_spec(str(SWEBENCH_CONFIG)), overrides)
 
 
@@ -87,6 +93,17 @@ def append_summary(path: Path, row: dict) -> None:
             if new:
                 w.writeheader()
             w.writerow(row)
+
+
+def prepull_images(instances: list[dict]) -> None:
+    """Pull each instance's SWE-bench image before running, so download time is not counted as run time."""
+    for n, inst in enumerate(instances, 1):
+        image = get_swebench_docker_image_name(inst)
+        have = subprocess.run(["docker", "image", "inspect", image], capture_output=True).returncode == 0
+        if have:
+            continue
+        print(f"[{n}/{len(instances)}] pulling {image} (first time only, can take several minutes)")
+        subprocess.run(["docker", "pull", image], check=True)
 
 
 def run_instance(instance: dict, config: dict, args, out: Path) -> dict:
@@ -139,6 +156,8 @@ def main() -> None:
     ap.add_argument("--local", help="local .parquet/.jsonl copy of Verified")
     ap.add_argument("--redo", action="store_true", help="rerun instances already in summary.csv")
     ap.add_argument("--limit", type=int, default=0, help="only the first N instances (smoke test)")
+    ap.add_argument("--no-pull", action="store_true", help="skip pre-pulling Docker images")
+    ap.add_argument("--pull-timeout", type=int, default=1800, help="seconds allowed to start a container")
     args = ap.parse_args()
 
     args.out.mkdir(parents=True, exist_ok=True)
@@ -148,11 +167,15 @@ def main() -> None:
     done = set()
     if (args.out / "summary.csv").exists() and not args.redo:
         with (args.out / "summary.csv").open() as f:
-            done = {r["instance_id"] for r in csv.DictReader(f)}
+            # Only runs that reached the model count as done. Setup failures (Docker, auth, model ID) have
+            # api_calls == 0 and are retried. If an instance appears twice, analysis keeps the last row.
+            done = {r["instance_id"] for r in csv.DictReader(f) if int(r["api_calls"] or 0) > 0}
     todo = [i for i in instances if i["instance_id"] not in done]
     print(f"{len(todo)} to run, {len(done)} already done -> {args.out}")
     (args.out / "run_args.json").write_text(json.dumps({k: str(v) for k, v in vars(args).items()}, indent=2))
 
+    if todo and not args.no_pull:
+        prepull_images(todo)
     config = build_config(args)
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.workers) as pool:
         for row in pool.map(lambda inst: run_instance(inst, config, args, args.out), todo):
