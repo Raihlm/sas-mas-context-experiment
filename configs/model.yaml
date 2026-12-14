@@ -1,23 +1,23 @@
-# Stage 0 screening. Frozen after screening; the selected model is the only one used in Stage 2.
-# Reference numbers: SWE-bench Bash Only leaderboard (same scaffold, mini-SWE-agent), see data/stage1/submissions.csv.
-price_cap_usd_per_million:   # Methodology Section C, [price cap]; fill in before screening
+# Stage 0 screening, free and local models first (no spending). Frozen after screening.
+# Exact model IDs must be checked in Google AI Studio (Models list) before running.
+price_cap_usd_per_million:   # Methodology Section C, [price cap]; fill in before choosing the Stage 2 model
   input: null
   output: null
 min_context_window: null
 candidates:
-  - name: gpt-oss-120b
-    litellm_name: openrouter/openai/gpt-oss-120b   # check exact name on the provider
-    leaderboard_resolved_pct: 26.0
-    leaderboard_cost_per_instance_usd: 0.057
-    open_weights: true
-  - name: gpt-5-nano
-    litellm_name: openai/gpt-5-nano
-    leaderboard_resolved_pct: 34.8
-    leaderboard_cost_per_instance_usd: 0.038
-    open_weights: false
-  - name: gemini-2.5-flash
-    litellm_name: gemini/gemini-2.5-flash
-    leaderboard_resolved_pct: 28.73
-    leaderboard_cost_per_instance_usd: 0.134
-    open_weights: false
+  - name: gemini-3.1-flash-lite
+    litellm_name: gemini/gemini-3.1-flash-lite      # check exact ID in AI Studio
+    access: Google AI Studio free tier
+    paid_price_usd_per_million: {input: 0.25, output: 1.50}   # pricing page, Oct 2026 copy
+  - name: gemini-3.5-flash-lite
+    litellm_name: gemini/gemini-3.5-flash-lite      # check exact ID in AI Studio
+    access: Google AI Studio free tier
+    paid_price_usd_per_million: {input: 0.30, output: 2.50}
+  - name: qwen3.5-local
+    litellm_name: ollama_chat/qwen3.5               # Ollama tag qwen3.5:latest, 6.6 GB on disk
+    access: local, RTX 3060 8GB
+    model_kwargs: {num_ctx: 32768}                  # Ollama default context is far too short for SWE-bench
+    note: run `ollama show qwen3.5` to record parameter count and quantization
+# Later, if free candidates are all outside 10-45%: paid shortlist from the Bash Only leaderboard
+# (gpt-oss-120b 26.0%, GPT-5 nano 34.8%, Gemini 2.5 Flash 28.7%), see data/stage1/submissions.csv.
 selected: null
