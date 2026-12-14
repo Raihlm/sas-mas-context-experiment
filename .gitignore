@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+tests/fake_verified.jsonl
+results/runs/*/
+data/stage1/trajectories/*
+!data/stage1/trajectories/.gitkeep
+__pycache__/
