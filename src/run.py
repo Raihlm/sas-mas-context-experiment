@@ -1,0 +1,145 @@
+"""Run one condition on a list of SWE-bench Verified instances.
+
+Stage 0 (model screening), one run per candidate model:
+    python -m src.run --condition sas --instances data/screening_20.json \
+        --model openrouter/openai/gpt-oss-120b --out results/runs/screening/gpt-oss-120b
+
+Outputs in --out:
+    <instance_id>/<instance_id>.traj.json   full trajectory (mini-SWE-agent format + token_stats)
+    preds.json                              patches, input for SWE-bench evaluation
+    summary.csv                             one row per instance: exit status, calls, tokens, cost, time
+
+Uses mini-SWE-agent's SWE-bench setup unchanged (prompts, Docker images, bash-only tool) so results
+are comparable with the public Bash Only leaderboard. Requires Docker and an API key for the model
+(e.g. OPENROUTER_API_KEY). Only the SAS condition exists so far; MAS and masking come next.
+"""
+from __future__ import annotations
+
+import argparse
+import concurrent.futures
+import csv
+import json
+import threading
+import time
+from pathlib import Path
+
+from minisweagent.config import builtin_config_dir, get_config_from_spec
+from minisweagent.models import get_model
+from minisweagent.run.benchmarks.swebench import get_sb_environment, update_preds_file
+from minisweagent.utils.serialize import recursive_merge
+
+from src.budget import BudgetedAgent
+
+ROOT = Path(__file__).resolve().parents[1]
+SWEBENCH_CONFIG = builtin_config_dir / "benchmarks" / "swebench.yaml"
+SUMMARY_FIELDS = [
+    "instance_id", "condition", "model", "exit_status", "patch_nonempty", "api_calls",
+    "tokens_in", "tokens_out", "tokens_total", "peak_prompt_tokens", "calls_without_usage",
+    "cost", "wall_seconds",
+]
+_LOCK = threading.Lock()
+
+
+def load_instances(ids_file: Path, local: str | None) -> list[dict]:
+    ids = json.loads(ids_file.read_text())["instance_ids"]
+    if local:
+        import pandas as pd
+
+        p = Path(local)
+        df = pd.read_parquet(p) if p.suffix == ".parquet" else pd.read_json(p, lines=True)
+        rows = df.to_dict("records")
+    else:
+        from datasets import load_dataset
+
+        rows = list(load_dataset("princeton-nlp/SWE-bench_Verified", split="test"))
+    by_id = {r["instance_id"]: r for r in rows}
+    missing = [i for i in ids if i not in by_id]
+    if missing:
+        raise ValueError(f"{len(missing)} instance IDs not found in the dataset, e.g. {missing[:3]}")
+    return [by_id[i] for i in ids]
+
+
+def build_config(args) -> dict:
+    overrides = {
+        "model": {"model_name": args.model, "model_kwargs": {"temperature": args.temperature}},
+        "agent": {"step_limit": args.step_limit, "cost_limit": args.cost_limit},
+    }
+    return recursive_merge(get_config_from_spec(str(SWEBENCH_CONFIG)), overrides)
+
+
+def append_summary(path: Path, row: dict) -> None:
+    with _LOCK:
+        new = not path.exists()
+        with path.open("a", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=SUMMARY_FIELDS)
+            if new:
+                w.writeheader()
+            w.writerow(row)
+
+
+def run_instance(instance: dict, config: dict, args, out: Path) -> dict:
+    iid = instance["instance_id"]
+    model = get_model(config=config.get("model", {}))
+    agent, exit_status, patch, extra = None, None, "", {}
+    start = time.time()
+    try:
+        env = get_sb_environment(config, instance)
+        agent = BudgetedAgent(model, env, token_budget=args.token_budget, **config.get("agent", {}))
+        info = agent.run(instance["problem_statement"])
+        exit_status, patch = info.get("exit_status"), info.get("submission") or ""
+    except Exception as e:  # keep going with the other instances, record why this one failed
+        exit_status, extra = type(e).__name__, {"exception_str": str(e)}
+    finally:
+        wall = round(time.time() - start, 1)
+        if agent is not None:
+            agent.save(out / iid / f"{iid}.traj.json",
+                       {"info": {"exit_status": exit_status, "submission": patch, "condition": args.condition, **extra},
+                        "instance_id": iid})
+        update_preds_file(out / "preds.json", iid, args.model, patch)
+    stats = agent.token_stats() if agent else {}
+    row = {
+        "instance_id": iid, "condition": args.condition, "model": args.model, "exit_status": exit_status,
+        "patch_nonempty": bool(patch.strip()), "api_calls": agent.n_calls if agent else 0,
+        "tokens_in": stats.get("tokens_in", 0), "tokens_out": stats.get("tokens_out", 0),
+        "tokens_total": stats.get("tokens_total", 0), "peak_prompt_tokens": stats.get("peak_prompt_tokens", 0),
+        "calls_without_usage": stats.get("calls_without_usage", 0),
+        "cost": round(agent.cost, 6) if agent else 0.0, "wall_seconds": wall,
+    }
+    append_summary(out / "summary.csv", row)
+    return row
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--condition", choices=["sas"], default="sas")
+    ap.add_argument("--instances", type=Path, required=True, help="JSON file with an instance_ids list")
+    ap.add_argument("--model", required=True, help="LiteLLM model name, e.g. openrouter/openai/gpt-oss-120b")
+    ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--token-budget", type=int, default=0, help="B in tokens; 0 = no budget (screening)")
+    ap.add_argument("--step-limit", type=int, default=250, help="mini-SWE-agent default is 250")
+    ap.add_argument("--cost-limit", type=float, default=3.0, help="USD per instance, safety stop")
+    ap.add_argument("--temperature", type=float, default=0.0)
+    ap.add_argument("--workers", type=int, default=1)
+    ap.add_argument("--local", help="local .parquet/.jsonl copy of Verified")
+    ap.add_argument("--redo", action="store_true", help="rerun instances already in summary.csv")
+    args = ap.parse_args()
+
+    args.out.mkdir(parents=True, exist_ok=True)
+    instances = load_instances(args.instances, args.local)
+    done = set()
+    if (args.out / "summary.csv").exists() and not args.redo:
+        with (args.out / "summary.csv").open() as f:
+            done = {r["instance_id"] for r in csv.DictReader(f)}
+    todo = [i for i in instances if i["instance_id"] not in done]
+    print(f"{len(todo)} to run, {len(done)} already done -> {args.out}")
+    (args.out / "run_args.json").write_text(json.dumps({k: str(v) for k, v in vars(args).items()}, indent=2))
+
+    config = build_config(args)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=args.workers) as pool:
+        for row in pool.map(lambda inst: run_instance(inst, config, args, args.out), todo):
+            print(f"{row['instance_id']:45s} {str(row['exit_status']):22s} calls={row['api_calls']:3d} "
+                  f"tokens={row['tokens_total']:>8,} cost=${row['cost']:.4f}")
+
+
+if __name__ == "__main__":
+    main()
