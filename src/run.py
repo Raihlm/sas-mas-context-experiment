@@ -106,10 +106,24 @@ def prepull_images(instances: list[dict]) -> None:
         subprocess.run(["docker", "pull", image], check=True)
 
 
+def remove_container(env) -> None:
+    """Remove the instance's container now.
+
+    mini-SWE-agent's own cleanup runs a bash one-liner (`... >/dev/null 2>&1 &`) through the system shell.
+    On Windows that shell is cmd.exe, the command fails ("The system cannot find the path specified"),
+    and the container keeps running until its 2 h sleep ends. Remove it directly instead.
+    """
+    cid = getattr(env, "container_id", None)
+    if not cid:
+        return
+    subprocess.run(["docker", "rm", "-f", cid], capture_output=True)
+    env.container_id = None  # so mini-SWE-agent's __del__ cleanup does nothing
+
+
 def run_instance(instance: dict, config: dict, args, out: Path) -> dict:
     iid = instance["instance_id"]
     model = get_model(config=config.get("model", {}))
-    agent, exit_status, patch, extra = None, None, "", {}
+    agent, env, exit_status, patch, extra = None, None, None, "", {}
     start = time.time()
     try:
         env = get_sb_environment(config, instance)
@@ -125,6 +139,7 @@ def run_instance(instance: dict, config: dict, args, out: Path) -> dict:
                        {"info": {"exit_status": exit_status, "submission": patch, "condition": args.condition, **extra},
                         "instance_id": iid})
         update_preds_file(out / "preds.json", iid, args.model, patch)
+        remove_container(env)
     stats = agent.token_stats() if agent else {}
     row = {
         "instance_id": iid, "condition": args.condition, "model": args.model, "exit_status": exit_status,
