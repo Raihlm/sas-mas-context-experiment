@@ -124,3 +124,16 @@ python -m src.evaluate table results/runs/screening      # -> results/runs/scree
 
 A model is eligible when its resolved rate on the 20 screening instances is between 10 % and 45 %.
 `tokens_p90` of the chosen model is the candidate token budget B.
+
+### Free tiers: pacing and splitting a run over days
+
+```bash
+# stay under a 15 requests/minute limit, run at most 10 new instances today
+python -m src.run --condition sas --instances data/screening_20.json --free --rpm 14 --max-new 10 \
+    --model gemini/gemini-3.1-flash-lite --out results/runs/screening/gemini-3.1-flash-lite
+```
+
+Run the same command again the next day: finished instances are skipped. Only real agent outcomes
+(`Submitted`, `LimitsExceeded`, `TokenBudgetExceeded`, `RepeatedFormatError`, `TimeExceeded`,
+`ContextWindowExceededError`) count as finished; an instance that ended on an API or Docker error
+(for example `RateLimitError` after all retries) or was stopped with Ctrl+C is run again from scratch.

@@ -95,6 +95,13 @@ def append_summary(path: Path, row: dict) -> None:
             w.writerow(row)
 
 
+# Exit statuses that are a real outcome of the agent. Anything else (RateLimitError after all retries,
+# APIConnectionError, Docker errors, Ctrl+C, ...) is an infrastructure failure: the instance is run
+# again from scratch next time, and analysis keeps the last row per instance.
+FINAL_STATUSES = {"Submitted", "LimitsExceeded", "TokenBudgetExceeded", "RepeatedFormatError",
+                  "TimeExceeded", "ContextWindowExceededError"}
+
+
 def prepull_images(instances: list[dict]) -> None:
     """Pull each instance's SWE-bench image before running, so download time is not counted as run time."""
     for n, inst in enumerate(instances, 1):
@@ -127,7 +134,8 @@ def run_instance(instance: dict, config: dict, args, out: Path) -> dict:
     start = time.time()
     try:
         env = get_sb_environment(config, instance)
-        agent = BudgetedAgent(model, env, token_budget=args.token_budget, **config.get("agent", {}))
+        agent = BudgetedAgent(model, env, token_budget=args.token_budget,
+                              min_call_interval=60 / args.rpm if args.rpm else 0.0, **config.get("agent", {}))
         info = agent.run(instance["problem_statement"])
         exit_status, patch = info.get("exit_status"), info.get("submission") or ""
     except Exception as e:  # keep going with the other instances, record why this one failed
@@ -171,6 +179,10 @@ def main() -> None:
     ap.add_argument("--local", help="local .parquet/.jsonl copy of Verified")
     ap.add_argument("--redo", action="store_true", help="rerun instances already in summary.csv")
     ap.add_argument("--limit", type=int, default=0, help="only the first N instances (smoke test)")
+    ap.add_argument("--max-new", type=int, default=0,
+                    help="run at most N not-yet-done instances, then stop (split a run over several days)")
+    ap.add_argument("--rpm", type=float, default=0,
+                    help="max model calls per minute, e.g. 14 for a 15 RPM free tier (0 = no pacing)")
     ap.add_argument("--no-pull", action="store_true", help="skip pre-pulling Docker images")
     ap.add_argument("--pull-timeout", type=int, default=1800, help="seconds allowed to start a container")
     args = ap.parse_args()
@@ -182,10 +194,11 @@ def main() -> None:
     done = set()
     if (args.out / "summary.csv").exists() and not args.redo:
         with (args.out / "summary.csv").open() as f:
-            # Only runs that reached the model count as done. Setup failures (Docker, auth, model ID) have
-            # api_calls == 0 and are retried. If an instance appears twice, analysis keeps the last row.
-            done = {r["instance_id"] for r in csv.DictReader(f) if int(r["api_calls"] or 0) > 0}
+            # Only real agent outcomes count as done (see FINAL_STATUSES); infrastructure failures are retried.
+            done = {r["instance_id"] for r in csv.DictReader(f) if r["exit_status"] in FINAL_STATUSES}
     todo = [i for i in instances if i["instance_id"] not in done]
+    if args.max_new:
+        todo = todo[: args.max_new]
     print(f"{len(todo)} to run, {len(done)} already done -> {args.out}")
     (args.out / "run_args.json").write_text(json.dumps({k: str(v) for k, v in vars(args).items()}, indent=2))
 

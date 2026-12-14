@@ -69,3 +69,20 @@ def test_submission_and_stats_saved(tmp_path):
     assert stats["tokens_in"] == 1000 and stats["tokens_out"] == 50
     assert data["info"]["exit_status"] == "Submitted"
     assert "my-patch" in data["info"]["submission"]
+
+
+def test_pacing_spaces_model_calls():
+    agent = make_agent(["echo a", "echo b", "echo c"], budget=0)
+    agent.min_call_interval = 0.2
+    stamps = []
+    original = agent.model.query
+
+    def timed(messages, **kwargs):
+        stamps.append(time.monotonic())
+        return original(messages, **kwargs)
+
+    agent.model.query = timed
+    for _ in range(3):
+        agent.query()
+    gaps = [b - a for a, b in zip(stamps, stamps[1:])]
+    assert all(g >= 0.19 for g in gaps), gaps
