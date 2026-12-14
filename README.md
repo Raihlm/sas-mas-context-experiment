@@ -16,8 +16,8 @@ The experiment compares three conditions on the same SWE-bench Verified issues, 
 |---|---|---|
 | 1. EDA of SWE-bench Verified | `python -m src.dataset eda` | Ready, run it |
 | 2. Draw screening (20) and experiment (100) samples | `python -m src.dataset sample` | Ready, run it |
-| 3. Stage 1: context demand from public trajectories | `src/stage1.py` | Next |
-| 4. Stage 0: model screening (SAS on 20 issues) | `src/run.py --condition sas` | Next |
+| 3. Stage 1: context demand from public trajectories | `python -m src.stage1 path/to/experiments` | Done (preliminary, steps not tokens) |
+| 4. Stage 0: model screening (SAS on 20 issues) | `python -m src.run --condition sas ...` | Code ready, run it |
 | 5. Stage 2: three conditions | `src/conditions/*.py`, `src/run.py` | Later |
 | 6. Evaluation | `eval/evaluate.sh` | Later |
 | 7. Analysis RQ1–RQ3 | `analysis/` | Later |
@@ -49,6 +49,25 @@ The seed (`20261213`) is fixed in `src/dataset.py`. Do not change it after the s
 1. 20 screening instances are drawn first, stratified by difficulty (8 easy, 10 medium, 2 hard). They are only used to choose the model and are excluded from the experiment.
 2. 100 experiment instances are drawn from the remaining 480, stratified in proportion to the full Verified set (39 easy, 52 medium, 9 hard). The labels "1-4 hours" and ">4 hours" are merged into "hard".
 3. `sample` prints a table comparing the sample with Verified, as a check that the sample is representative.
+
+## Step 4: model screening (Stage 0)
+
+Needs Docker running and an API key for the provider (for example `OPENROUTER_API_KEY` or `OPENAI_API_KEY`).
+Candidates and their leaderboard numbers are in `configs/model.yaml`.
+
+```bash
+python -m src.run --condition sas --instances data/screening_20.json \
+    --model openrouter/openai/gpt-oss-120b --out results/runs/screening/gpt-oss-120b
+```
+
+Each run writes a trajectory per instance, `preds.json` (patches for evaluation), and `summary.csv`
+with exit status, model calls, input and output tokens, peak context, cost, and time. Rerunning the same
+command skips instances already in `summary.csv`, so an interrupted run can be resumed.
+
+Screening uses no token budget (`--token-budget 0`): its job is to measure how many tokens the model needs,
+which then sets B as the 90th percentile of tokens_total.
+
+Offline test of the budget logic (no API, no Docker): `python -m pytest tests/test_budget.py -q`
 
 ## Repository layout
 
