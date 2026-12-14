@@ -100,3 +100,20 @@ python -m src.dataset eda --local tests/fake_verified.jsonl
 ```
 
 The fake data has the same columns and difficulty counts as Verified but random values. Delete `results/eda` and `data/*.json` afterwards so fake outputs are never mixed with real ones.
+
+### Step 5: evaluate and compare screening runs
+
+A patch counts as resolved only when all FAIL_TO_PASS and PASS_TO_PASS tests pass. Evaluation runs on
+SWE-bench's servers through sb-cli (free API key, per-account quota):
+
+```bash
+sb-cli gen-api-key you@example.com      # then set SWEBENCH_API_KEY and verify with the emailed code
+sb-cli verify-api-key CODE
+sb-cli get-quotas                       # check swe-bench_verified / test before submitting
+
+python -m src.evaluate run results/runs/screening/gemini-3.1-flash-lite
+python -m src.evaluate table results/runs/screening      # -> results/runs/screening/screening_table.csv
+```
+
+A model is eligible when its resolved rate on the 20 screening instances is between 10 % and 45 %.
+`tokens_p90` of the chosen model is the candidate token budget B.
