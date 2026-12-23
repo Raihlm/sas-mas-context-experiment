@@ -137,3 +137,20 @@ Run the same command again the next day: finished instances are skipped. Only re
 (`Submitted`, `LimitsExceeded`, `TokenBudgetExceeded`, `RepeatedFormatError`, `TimeExceeded`,
 `ContextWindowExceededError`) count as finished; an instance that ended on an API or Docker error
 (for example `RateLimitError` after all retries) or was stopped with Ctrl+C is run again from scratch.
+
+### Per-instance progress and scores
+
+```bash
+# run, and score each instance with the local harness right after it finishes
+python -m src.run --condition sas --instances data/screening_20.json --free --rpm 14 --max-new 10 --eval-after \
+    --model gemini/gemini-3.1-flash-lite --out results/runs/screening/gemini-3.1-flash-lite
+
+# at any time: what ran, how it ended, whether it was scored, and the score
+python -m src.evaluate status results/runs/screening/gemini-3.1-flash-lite
+```
+
+Each instance folder gets a `result.json` (run stats + evaluation), and the run folder a `progress.csv`
+with one row per instance of the instance file: `not_run`, `not_evaluated`, `empty_patch`,
+`patch_failed_to_apply`, `unresolved` or `resolved`, with FAIL_TO_PASS and PASS_TO_PASS passed / total
+from the harness's own `report.json`. Rerunning skips finished instances, and the harness skips
+instances it has already scored. `--eval-after` also scores instances finished in earlier sessions.

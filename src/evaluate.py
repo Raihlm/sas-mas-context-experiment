@@ -22,7 +22,14 @@ Setup (once):
     swe-bench_verified__test__<run_id>.json   report from sb-cli
     per_instance.csv                          summary.csv (last row per instance) + resolved
 
-2. Screening table across all evaluated runs under a folder:
+2. Per-instance status of a run (what ran, how it ended, whether it was evaluated and resolved):
+    python -m src.evaluate status results/runs/screening/gemini-3.1-flash-lite
+
+   Writes <run>/progress.csv and <run>/<instance_id>/result.json for every instance, and lists the
+   instances of the run's instance file that have not run yet. With --local, the score per instance
+   comes from the harness's own report.json: resolved, and FAIL_TO_PASS / PASS_TO_PASS passed / total.
+
+3. Screening table across all evaluated runs under a folder:
     python -m src.evaluate table results/runs/screening
 
    Writes <folder>/screening_table.csv: resolved rate on the screening set, eligibility
@@ -48,7 +55,11 @@ def sb_cli(*args: str) -> None:
     subprocess.run(cmd, check=True)
 
 
-def harness_local(preds: Path, run_id: str, eval_dir: Path) -> None:
+def default_run_id(run_dir: Path) -> str:
+    return f"{run_dir.parent.name}-{run_dir.name}"
+
+
+def harness_local(preds: Path, run_id: str, eval_dir: Path, instance_ids: list[str] | None = None) -> None:
     # Run from eval_dir so the harness's logs/ folder stays inside the run. cache_level "instance"
     # keeps the instance images, which the other screening models reuse.
     cmd = [sys.executable, "-m", "swebench.harness.run_evaluation",
@@ -56,7 +67,94 @@ def harness_local(preds: Path, run_id: str, eval_dir: Path) -> None:
            "--predictions_path", str(preds.resolve()), "--run_id", run_id,
            "--namespace", "swebench", "--cache_level", "instance",
            "--max_workers", "1", "--report_dir", "."]
+    if instance_ids:
+        cmd += ["--instance_ids", *instance_ids]
+    # The harness skips instances that already have a report.json for this run_id.
     subprocess.run(cmd, check=True, cwd=eval_dir)
+
+
+def instance_report(run_dir: Path, run_id: str, model: str, iid: str) -> Path:
+    return (run_dir / "eval" / "logs" / "run_evaluation" / run_id / model.replace("/", "__") / iid / "report.json")
+
+
+def instance_eval(run_dir: Path, run_id: str, row: dict) -> dict:
+    """Evaluation result of one instance from the local harness's per-instance report.json."""
+    iid = row["instance_id"]
+    if str(row.get("patch_nonempty")).lower() in ("false", "0"):
+        return {"eval_state": "empty_patch", "resolved": False}
+    path = instance_report(run_dir, run_id, row["model"], iid)
+    if not path.exists():
+        return {"eval_state": "not_evaluated", "resolved": None}
+    rep = json.loads(path.read_text())[iid]
+    out = {"eval_state": "resolved" if rep.get("resolved") else "unresolved",
+           "resolved": bool(rep.get("resolved")),
+           "patch_applied": rep.get("patch_successfully_applied"),
+           "report": str(path.relative_to(run_dir))}
+    tests = rep.get("tests_status", {})
+    for key, name in (("FAIL_TO_PASS", "f2p"), ("PASS_TO_PASS", "p2p")):
+        t = tests.get(key, {})
+        passed, failed = len(t.get("success", [])), len(t.get("failure", []))
+        out[f"{name}_passed"], out[f"{name}_total"] = passed, passed + failed
+    if not rep.get("patch_successfully_applied"):
+        out["eval_state"] = "patch_failed_to_apply"
+    return out
+
+
+def write_result(run_dir: Path, row: dict, ev: dict) -> dict:
+    res = {"instance_id": row["instance_id"], "run": {k: row[k] for k in row if k != "instance_id"},
+           "evaluation": ev}
+    folder = run_dir / row["instance_id"]
+    folder.mkdir(exist_ok=True)
+    (folder / "result.json").write_text(json.dumps(res, indent=2, default=str))
+    return res
+
+
+def evaluate_one(run_dir: Path, row: dict, run_id: str | None = None) -> dict:
+    """Evaluate one finished instance right away (used by run.py --eval-after) and write its result.json."""
+    run_id = run_id or default_run_id(run_dir)
+    (run_dir / "eval").mkdir(exist_ok=True)
+    if row.get("patch_nonempty"):
+        harness_local(run_dir / "preds.json", run_id, run_dir / "eval", [row["instance_id"]])
+    ev = instance_eval(run_dir, run_id, {**row, "patch_nonempty": row.get("patch_nonempty")})
+    write_result(run_dir, row, ev)
+    return ev
+
+
+def score_text(ev: dict) -> str:
+    if "f2p_total" not in ev:
+        return ""
+    return f"F2P {ev['f2p_passed']}/{ev['f2p_total']}  P2P {ev['p2p_passed']}/{ev['p2p_total']}"
+
+
+def status(run_dir: Path, run_id: str | None = None) -> pd.DataFrame:
+    run_id = run_id or default_run_id(run_dir)
+    df = last_rows(run_dir / "summary.csv").reset_index()
+    rows = []
+    for row in df.to_dict("records"):
+        ev = instance_eval(run_dir, run_id, row)
+        write_result(run_dir, row, ev)
+        rows.append({"instance_id": row["instance_id"], "exit_status": row["exit_status"],
+                     "api_calls": row["api_calls"], "tokens_total": row["tokens_total"],
+                     "eval_state": ev["eval_state"], "score": score_text(ev),
+                     "result": f"{row['instance_id']}/result.json"})
+    out = pd.DataFrame(rows)
+    # instances of this run's instance file that have not run yet
+    args_file = run_dir / "run_args.json"
+    if args_file.exists():
+        ids_file = Path(json.loads(args_file.read_text()).get("instances", ""))
+        if ids_file.is_file():
+            ids = json.loads(ids_file.read_text())
+            ids = ids.get("instance_ids", ids) if isinstance(ids, dict) else ids
+            missing = [i for i in ids if i not in set(out.instance_id)]
+            out = pd.concat([out, pd.DataFrame({"instance_id": missing, "exit_status": "not_run",
+                                                "eval_state": ""})], ignore_index=True)
+    for col in ("api_calls", "tokens_total"):
+        out[col] = out[col].astype("Int64")
+    out.to_csv(run_dir / "progress.csv", index=False)
+    print(out.fillna("").to_string(index=False))
+    counts = out.eval_state.replace("", "not_run").value_counts().to_dict()
+    print("\n" + ", ".join(f"{k}: {v}" for k, v in counts.items()))
+    return out
 
 
 def find_report(eval_dir: Path, run_id: str) -> Path | None:
@@ -82,16 +180,23 @@ def last_rows(summary_csv: Path) -> pd.DataFrame:
 
 
 def evaluate_run(run_dir: Path, run_id: str | None, resubmit: bool, local: bool = False) -> pd.DataFrame:
-    run_id = run_id or f"{run_dir.parent.name}-{run_dir.name}"
+    run_id = run_id or default_run_id(run_dir)
     eval_dir = run_dir / "eval"
     eval_dir.mkdir(exist_ok=True)
-    report = find_report(eval_dir, run_id)
-    if (report is None or resubmit) and local:
+    if local:
+        # The harness itself skips instances already evaluated under this run_id.
         harness_local(run_dir / "preds.json", run_id, eval_dir)
-        report = find_report(eval_dir, run_id)
-        if report is None:
-            sys.exit(f"Harness finished but no report was found in {eval_dir}")
-    elif report is None or resubmit:
+        st = status(run_dir, run_id)
+        df = last_rows(run_dir / "summary.csv")
+        state = st.set_index("instance_id").eval_state
+        df["resolved"] = [state.get(i) == "resolved" for i in df.index]
+        df["eval_state"] = [state.get(i) for i in df.index]
+        df.to_csv(eval_dir / "per_instance.csv")
+        n, r = len(df), int(df.resolved.sum())
+        print(f"{run_dir.name}: resolved {r}/{n} = {r / n:.0%}")
+        return df
+    report = find_report(eval_dir, run_id)
+    if report is None or resubmit:
         sb_cli("submit", SUBSET, SPLIT, "--predictions_path", str(run_dir / "preds.json"),
                "--run_id", run_id, "--output_dir", str(eval_dir))
         report = find_report(eval_dir, run_id)
@@ -147,11 +252,16 @@ def main() -> None:
     r.add_argument("--run-id", help="sb-cli run id (default: <parent>-<folder>, e.g. screening-gemini-3.1-flash-lite)")
     r.add_argument("--resubmit", action="store_true", help="evaluate again even if a report exists")
     r.add_argument("--local", action="store_true", help="run the official harness in local Docker instead of sb-cli")
+    st = sub.add_parser("status", help="per-instance progress and scores of one run folder")
+    st.add_argument("run_dir", type=Path)
+    st.add_argument("--run-id")
     t = sub.add_parser("table", help="screening table across evaluated runs")
     t.add_argument("folder", type=Path)
     args = ap.parse_args()
     if args.cmd == "run":
         evaluate_run(args.run_dir, args.run_id, args.resubmit, args.local)
+    elif args.cmd == "status":
+        status(args.run_dir, args.run_id)
     else:
         table(args.folder)
 
