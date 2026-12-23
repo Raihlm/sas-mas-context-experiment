@@ -183,6 +183,8 @@ def main() -> None:
                     help="run at most N not-yet-done instances, then stop (split a run over several days)")
     ap.add_argument("--rpm", type=float, default=0,
                     help="max model calls per minute, e.g. 14 for a 15 RPM free tier (0 = no pacing)")
+    ap.add_argument("--eval-after", action="store_true",
+                    help="evaluate each instance with the local SWE-bench harness right after it runs")
     ap.add_argument("--no-pull", action="store_true", help="skip pre-pulling Docker images")
     ap.add_argument("--pull-timeout", type=int, default=1800, help="seconds allowed to start a container")
     args = ap.parse_args()
@@ -207,8 +209,19 @@ def main() -> None:
     config = build_config(args)
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.workers) as pool:
         for row in pool.map(lambda inst: run_instance(inst, config, args, args.out), todo):
-            print(f"{row['instance_id']:45s} {str(row['exit_status']):22s} calls={row['api_calls']:3d} "
-                  f"tokens={row['tokens_total']:>8,} cost=${row['cost']:.4f}")
+            line = (f"{row['instance_id']:45s} {str(row['exit_status']):22s} calls={row['api_calls']:3d} "
+                    f"tokens={row['tokens_total']:>8,} cost=${row['cost']:.4f}")
+            if args.eval_after and row["exit_status"] in FINAL_STATUSES:
+                from src.evaluate import evaluate_one, score_text
+                ev = evaluate_one(args.out, row)
+                line += f"  -> {ev['eval_state']} {score_text(ev)}"
+            print(line)
+    if args.eval_after:
+        # Also evaluate instances that finished in earlier sessions but were never scored
+        # (the harness skips those already evaluated), then print the per-instance status table.
+        from src.evaluate import evaluate_run
+        print("\nEvaluating any finished instance not yet scored, then the status of the whole run:")
+        evaluate_run(args.out, None, False, local=True)
 
 
 if __name__ == "__main__":
