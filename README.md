@@ -105,7 +105,10 @@ The fake data has the same columns and difficulty counts as Verified but random 
 
 A patch counts as resolved only when all FAIL_TO_PASS and PASS_TO_PASS tests pass.
 
-Local (official harness, swebench 4.1.0, reuses the Docker images pulled for the runs, no account):
+Local (official harness, swebench 4.1.0, reuses the Docker images pulled for the runs, no account).
+On Windows the harness runs inside a small Linux container (`docker/harness/Dockerfile`, built on first
+use) that drives the host's Docker, because natively it fails on the Unix-only `resource` module and
+writes `eval.sh` / `patch.diff` with Windows line endings. Run it from the repository root:
 
 ```bash
 python -m src.evaluate run results/runs/screening/gemini-3.1-flash-lite --local
