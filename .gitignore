@@ -3,7 +3,19 @@ __pycache__/
 *.pyc
 .env
 tests/fake_verified.jsonl
-results/runs/*/
+# Run outputs: keep the small summary files in git, leave trajectories and logs on disk.
+results/runs/**
+!results/runs/**/
+!results/runs/.gitkeep
+!results/runs/**/summary.csv
+!results/runs/**/progress.csv
+!results/runs/**/run_args.json
+!results/runs/**/preds.json
+!results/runs/**/result.json
+!results/runs/**/eval/per_instance.csv
+!results/runs/**/eval/*.json
+!results/runs/**/eval/logs/run_evaluation/**/report.json
+!results/runs/**/screening_table.csv
 data/stage1/trajectories/*
 !data/stage1/trajectories/.gitkeep
 __pycache__/
