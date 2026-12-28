@@ -135,7 +135,8 @@ def run_instance(instance: dict, config: dict, args, out: Path) -> dict:
     try:
         env = get_sb_environment(config, instance)
         agent = BudgetedAgent(model, env, token_budget=args.token_budget,
-                              min_call_interval=60 / args.rpm if args.rpm else 0.0, **config.get("agent", {}))
+                              min_call_interval=60 / args.rpm if args.rpm else 0.0, input_tpm=args.tpm,
+                              **config.get("agent", {}))
         info = agent.run(instance["problem_statement"])
         exit_status, patch = info.get("exit_status"), info.get("submission") or ""
     except Exception as e:  # keep going with the other instances, record why this one failed
@@ -183,6 +184,8 @@ def main() -> None:
                     help="run at most N not-yet-done instances, then stop (split a run over several days)")
     ap.add_argument("--rpm", type=float, default=0,
                     help="max model calls per minute, e.g. 14 for a 15 RPM free tier (0 = no pacing)")
+    ap.add_argument("--tpm", type=int, default=0,
+                    help="max input tokens per minute, e.g. 240000 for a 250k TPM free tier (0 = no pacing)")
     ap.add_argument("--eval-after", action="store_true",
                     help="evaluate each instance with the local SWE-bench harness right after it runs")
     ap.add_argument("--no-pull", action="store_true", help="skip pre-pulling Docker images")
@@ -213,15 +216,22 @@ def main() -> None:
                     f"tokens={row['tokens_total']:>8,} cost=${row['cost']:.4f}")
             if args.eval_after and row["exit_status"] in FINAL_STATUSES:
                 from src.evaluate import evaluate_one, score_text
-                ev = evaluate_one(args.out, row)
-                line += f"  -> {ev['eval_state']} {score_text(ev)}"
+                try:
+                    ev = evaluate_one(args.out, row)
+                    line += f"  -> {ev['eval_state']} {score_text(ev)}"
+                except Exception as e:  # an evaluation failure must not stop the agent runs
+                    line += f"  -> evaluation failed ({type(e).__name__}); run kept, scored later"
             print(line)
     if args.eval_after:
         # Also evaluate instances that finished in earlier sessions but were never scored
         # (the harness skips those already evaluated), then print the per-instance status table.
         from src.evaluate import evaluate_run
         print("\nEvaluating any finished instance not yet scored, then the status of the whole run:")
-        evaluate_run(args.out, None, False, local=True)
+        try:
+            evaluate_run(args.out, None, False, local=True)
+        except Exception as e:
+            print(f"Evaluation failed ({type(e).__name__}: {e}). Runs are saved; see "
+                  f"{args.out / 'eval' / 'logs'} and rerun: python -m src.evaluate run {args.out} --local")
 
 
 if __name__ == "__main__":

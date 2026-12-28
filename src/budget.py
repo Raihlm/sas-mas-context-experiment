@@ -9,14 +9,17 @@ BudgetedAgent is mini-SWE-agent's DefaultAgent with three additions, all done by
    calls, not the final context length, because the agent resends its context at every step.
    The call that crosses B is still counted, so a run can end slightly above B.
 3. Peak context: the largest `prompt_tokens` of any call, used as the manipulation check.
-4. Optional pacing (`min_call_interval`): waits so model calls start at least that many seconds apart,
-   shared across threads. Keeps free tiers under their requests-per-minute limit instead of
-   hitting HTTP 429 and relying on retries. It changes timing only, not what the agent sees.
+4. Optional pacing, shared across threads, so free tiers stay under their limits instead of hitting
+   HTTP 429 and relying on retries. It changes timing only, not what the agent sees.
+   - `min_call_interval`: model calls start at least that many seconds apart (requests per minute).
+   - `input_tpm`: input tokens sent in any 60 s window stay under this number (input tokens per
+     minute). The next call's size is estimated from this agent's last prompt, which grows slowly.
 
 The same class is reused by every condition so the accounting is identical across conditions.
 """
 from __future__ import annotations
 
+import collections
 import threading
 import time
 
@@ -36,11 +39,16 @@ def _usage(message: dict) -> tuple[int, int]:
 class BudgetedAgent(DefaultAgent):
     _pace_lock = threading.Lock()
     _last_call = 0.0  # monotonic time of the last model call, shared by all agents in this process
+    _window: collections.deque = collections.deque()  # (start time, prompt tokens) of recent calls
 
-    def __init__(self, *args, token_budget: int = 0, min_call_interval: float = 0.0, **kwargs):
+    def __init__(self, *args, token_budget: int = 0, min_call_interval: float = 0.0, input_tpm: int = 0,
+                 **kwargs):
         super().__init__(*args, **kwargs)
         self.token_budget = token_budget
         self.min_call_interval = min_call_interval
+        self.input_tpm = input_tpm
+        self._last_prompt = 0
+        self._call_started = 0.0
         self.tokens_in = 0
         self.tokens_out = 0
         self.peak_prompt_tokens = 0
@@ -57,6 +65,10 @@ class BudgetedAgent(DefaultAgent):
         self.tokens_in += prompt
         self.tokens_out += completion
         self.peak_prompt_tokens = max(self.peak_prompt_tokens, prompt)
+        self._last_prompt = prompt or self._last_prompt
+        if self.input_tpm:
+            with BudgetedAgent._pace_lock:
+                BudgetedAgent._window.append((self._call_started, prompt))
 
     def query(self) -> dict:
         if 0 < self.token_budget <= self.tokens_total:
@@ -78,13 +90,24 @@ class BudgetedAgent(DefaultAgent):
         return message
 
     def _pace(self) -> None:
-        if self.min_call_interval <= 0:
-            return
         with BudgetedAgent._pace_lock:
-            wait = BudgetedAgent._last_call + self.min_call_interval - time.monotonic()
-            if wait > 0:
-                time.sleep(wait)
+            if self.min_call_interval > 0:
+                wait = BudgetedAgent._last_call + self.min_call_interval - time.monotonic()
+                if wait > 0:
+                    time.sleep(wait)
+            if self.input_tpm > 0:
+                # next prompt = last prompt plus the new output and observation; 10 % + 2k is a safe margin
+                estimate = int(self._last_prompt * 1.1) + 2000
+                win = BudgetedAgent._window
+                while True:
+                    now = time.monotonic()
+                    while win and win[0][0] <= now - 60:
+                        win.popleft()
+                    if not win or sum(t for _, t in win) + estimate <= self.input_tpm:
+                        break
+                    time.sleep(win[0][0] + 60 - now + 0.1)
             BudgetedAgent._last_call = time.monotonic()
+            self._call_started = BudgetedAgent._last_call
 
     def token_stats(self) -> dict:
         return {

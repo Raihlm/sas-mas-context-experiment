@@ -86,3 +86,31 @@ def test_pacing_spaces_model_calls():
         agent.query()
     gaps = [b - a for a, b in zip(stamps, stamps[1:])]
     assert all(g >= 0.19 for g in gaps), gaps
+
+
+def test_input_tpm_pacing_waits_for_the_window(monkeypatch):
+    # Prompts are 10k, 20k, 30k tokens. With a 35k-per-minute limit, call 3 (estimated ~24k)
+    # cannot start until call 1 has left the 60 s window, and call 4 waits for call 2.
+    import src.budget as budget
+
+    clock = {"t": 1000.0}
+    monkeypatch.setattr(budget.time, "monotonic", lambda: clock["t"])
+    monkeypatch.setattr(budget.time, "sleep", lambda s: clock.__setitem__("t", clock["t"] + s))
+    budget.BudgetedAgent._window.clear()
+    budget.BudgetedAgent._last_call = 0.0
+    agent = make_agent(["echo hi"], budget=0, prompt_tokens=10_000)
+    agent.input_tpm = 35_000
+    starts = []
+    original = agent.model.query
+
+    def timed(messages, **kwargs):
+        starts.append(clock["t"])
+        return original(messages, **kwargs)
+
+    agent.model.query = timed
+    for _ in range(4):
+        agent.query()
+    assert starts[1] == starts[0]               # 10k + est 13k = 23k fits
+    assert starts[2] >= starts[0] + 60          # 30k + est 24k > 35k: wait for call 1 to expire
+    assert starts[3] >= starts[1] + 60          # wait for call 2 to expire
+    budget.BudgetedAgent._window.clear()

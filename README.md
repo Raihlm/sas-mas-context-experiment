@@ -128,8 +128,8 @@ A model is eligible when its resolved rate on the 20 screening instances is betw
 ### Free tiers: pacing and splitting a run over days
 
 ```bash
-# stay under a 15 requests/minute limit, run at most 10 new instances today
-python -m src.run --condition sas --instances data/screening_20.json --free --rpm 14 --max-new 10 \
+# stay under 15 requests/minute and 250k input tokens/minute, run at most 10 new instances today
+python -m src.run --condition sas --instances data/screening_20.json --free --rpm 14 --tpm 240000 --max-new 10 \
     --model gemini/gemini-3.1-flash-lite --out results/runs/screening/gemini-3.1-flash-lite
 ```
 
