@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -59,18 +60,51 @@ def default_run_id(run_dir: Path) -> str:
     return f"{run_dir.parent.name}-{run_dir.name}"
 
 
+HARNESS_IMAGE = "sas-mas-harness:swebench-4.1.0"
+
+
+def harness_in_container() -> bool:
+    # The harness does not run correctly on Windows (see docker/harness/Dockerfile); use Linux there.
+    return sys.platform == "win32" or os.environ.get("HARNESS_IN_DOCKER") == "1"
+
+
+def ensure_harness_image() -> None:
+    have = subprocess.run(["docker", "image", "inspect", HARNESS_IMAGE], capture_output=True).returncode == 0
+    if not have:
+        print(f"Building {HARNESS_IMAGE} (first time only, about a minute)")
+        subprocess.run(["docker", "build", "-t", HARNESS_IMAGE, str(Path(__file__).parent.parent / "docker" / "harness")],
+                       check=True)
+
+
 def harness_local(preds: Path, run_id: str, eval_dir: Path, instance_ids: list[str] | None = None) -> None:
     # Run from eval_dir so the harness's logs/ folder stays inside the run. cache_level "instance"
     # keeps the instance images, which the other screening models reuse.
-    cmd = [sys.executable, "-m", "swebench.harness.run_evaluation",
-           "--dataset_name", "princeton-nlp/SWE-bench_Verified", "--split", SPLIT,
-           "--predictions_path", str(preds.resolve()), "--run_id", run_id,
-           "--namespace", "swebench", "--cache_level", "instance",
-           "--max_workers", "1", "--report_dir", "."]
+    args = ["--dataset_name", "princeton-nlp/SWE-bench_Verified", "--split", SPLIT,
+            "--run_id", run_id, "--namespace", "swebench", "--cache_level", "instance",
+            "--max_workers", "1", "--report_dir", "."]
     if instance_ids:
-        cmd += ["--instance_ids", *instance_ids]
+        args += ["--instance_ids", *instance_ids]
     # The harness skips instances that already have a report.json for this run_id.
-    subprocess.run(cmd, check=True, cwd=eval_dir)
+    if not harness_in_container():
+        cmd = [sys.executable, "-m", "swebench.harness.run_evaluation",
+               "--predictions_path", str(preds.resolve()), *args]
+        subprocess.run(cmd, check=True, cwd=eval_dir)
+        return
+    ensure_harness_image()
+    root = Path.cwd().resolve()
+    try:
+        rel_eval = eval_dir.resolve().relative_to(root).as_posix()
+        rel_preds = preds.resolve().relative_to(root).as_posix()
+    except ValueError:
+        sys.exit(f"Run the evaluation from the repository root; {eval_dir} must be inside {root}")
+    cmd = ["docker", "run", "--rm",
+           "-v", "/var/run/docker.sock:/var/run/docker.sock",   # harness drives the host's Docker
+           "-v", f"{root}:/work",                               # logs and reports land in the run folder
+           "-v", "sas-mas-hf-cache:/root/.cache/huggingface",   # keep the dataset download between calls
+           "-w", f"/work/{rel_eval}",
+           HARNESS_IMAGE, "python", "-m", "swebench.harness.run_evaluation",
+           "--predictions_path", f"/work/{rel_preds}", *args]
+    subprocess.run(cmd, check=True)
 
 
 def instance_report(run_dir: Path, run_id: str, model: str, iid: str) -> Path:
