@@ -185,7 +185,7 @@ def status(run_dir: Path, run_id: str | None = None) -> pd.DataFrame:
     for col in ("api_calls", "tokens_total"):
         out[col] = out[col].astype("Int64")
     out.to_csv(run_dir / "progress.csv", index=False)
-    print(out.fillna("").to_string(index=False))
+    print(out.astype(object).where(out.notna(), "").to_string(index=False))
     counts = out.eval_state.replace("", "not_run").value_counts().to_dict()
     print("\n" + ", ".join(f"{k}: {v}" for k, v in counts.items()))
     return out
