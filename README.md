@@ -154,3 +154,13 @@ with one row per instance of the instance file: `not_run`, `not_evaluated`, `emp
 `patch_failed_to_apply`, `unresolved` or `resolved`, with FAIL_TO_PASS and PASS_TO_PASS passed / total
 from the harness's own `report.json`. Rerunning skips finished instances, and the harness skips
 instances it has already scored. `--eval-after` also scores instances finished in earlier sessions.
+
+### Where has an instance been run?
+
+```bash
+python -m src.where django__django-10554          # full ID, or part of one: python -m src.where 10554
+```
+
+Lists every run folder under `results/runs` that holds the instance, with model, exit status, calls,
+tokens, evaluation state and score, and the paths of its trajectory, `result.json`, harness report
+and test log. Also says whether the instance is in the screening set or the experiment sample.
