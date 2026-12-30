@@ -113,7 +113,13 @@ def instance_report(run_dir: Path, run_id: str, model: str, iid: str) -> Path:
 
 def instance_eval(run_dir: Path, run_id: str, row: dict) -> dict:
     """Evaluation result of one instance from the local harness's per-instance report.json."""
+    from src.run import FINAL_STATUSES
+
     iid = row["instance_id"]
+    if row.get("exit_status") not in FINAL_STATUSES:
+        # Ended on an infrastructure error (rate limit, API, Docker): not an outcome of the agent.
+        # run.py reruns it; it must not be counted as unresolved.
+        return {"eval_state": "needs_rerun", "resolved": None}
     if str(row.get("patch_nonempty")).lower() in ("false", "0"):
         return {"eval_state": "empty_patch", "resolved": False}
     path = instance_report(run_dir, run_id, row["model"], iid)
@@ -226,8 +232,7 @@ def evaluate_run(run_dir: Path, run_id: str | None, resubmit: bool, local: bool 
         df["resolved"] = [state.get(i) == "resolved" for i in df.index]
         df["eval_state"] = [state.get(i) for i in df.index]
         df.to_csv(eval_dir / "per_instance.csv")
-        n, r = len(df), int(df.resolved.sum())
-        print(f"{run_dir.name}: resolved {r}/{n} = {r / n:.0%}")
+        print(rate_line(run_dir.name, df))
         return df
     report = find_report(eval_dir, run_id)
     if report is None or resubmit:
@@ -246,19 +251,42 @@ def evaluate_run(run_dir: Path, run_id: str | None, resubmit: bool, local: bool 
     return df
 
 
+PENDING = ("needs_rerun", "not_evaluated")
+
+
+def rate_line(name: str, df: pd.DataFrame) -> str:
+    done = df[~df.eval_state.isin(PENDING)]
+    r = int(done.resolved.fillna(False).astype(bool).sum())
+    line = f"{name}: resolved {r}/{len(done)} finished" + (f" = {r / len(done):.0%}" if len(done) else "")
+    pending = df.eval_state[df.eval_state.isin(PENDING)]
+    if len(pending):
+        line += (f"   ({len(pending)} still to run or score: "
+                 + ", ".join(f"{k} {v}" for k, v in pending.value_counts().items())
+                 + "; the rate is not final)")
+    return line
+
+
 def table(folder: Path) -> pd.DataFrame:
     rows = []
     for per_instance in sorted(folder.glob("*/eval/per_instance.csv")):
-        df = pd.read_csv(per_instance)
-        n, r = len(df), int(df.resolved.sum())
-        rate = r / n
+        all_rows = pd.read_csv(per_instance)
+        if "eval_state" not in all_rows:
+            all_rows["eval_state"] = "scored"
+        # Infrastructure failures and unscored runs are not outcomes: leave them out of every statistic.
+        df = all_rows[~all_rows.eval_state.isin(PENDING)]
+        n, r = len(df), int(df.resolved.fillna(False).astype(bool).sum())
+        rate = r / n if n else float("nan")
+        complete = n == len(all_rows)
         rows.append({
             "run": per_instance.parent.parent.name,
-            "model": df.model.iloc[0],
-            "n": n,
+            "model": all_rows.model.iloc[0],
+            "n_instances": len(all_rows),
+            "n_finished": n,
+            "needs_rerun": int((all_rows.eval_state == "needs_rerun").sum()),
+            "not_evaluated": int((all_rows.eval_state == "not_evaluated").sum()),
             "resolved": r,
             "resolved_rate": round(rate, 3),
-            "eligible_10_45": ELIGIBLE[0] <= rate <= ELIGIBLE[1],
+            "eligible_10_45": (ELIGIBLE[0] <= rate <= ELIGIBLE[1]) if complete else "incomplete",
             "submitted": int((df.exit_status == "Submitted").sum()),
             "empty_patch": int((~df.patch_nonempty.astype(bool)).sum()),
             "calls_median": df.api_calls.median(),
