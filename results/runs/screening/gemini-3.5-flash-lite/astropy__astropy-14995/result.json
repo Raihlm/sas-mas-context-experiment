@@ -1,0 +1,27 @@
+{
+  "instance_id": "astropy__astropy-14995",
+  "run": {
+    "condition": "sas",
+    "model": "gemini/gemini-3.5-flash-lite",
+    "exit_status": "Submitted",
+    "patch_nonempty": true,
+    "api_calls": 61,
+    "tokens_in": 1494194,
+    "tokens_out": 7182,
+    "tokens_total": 1501376,
+    "peak_prompt_tokens": 41291,
+    "calls_without_usage": 0,
+    "cost": 0.126537,
+    "wall_seconds": 595.9
+  },
+  "evaluation": {
+    "eval_state": "resolved",
+    "resolved": true,
+    "patch_applied": true,
+    "report": "eval\\logs\\run_evaluation\\screening-gemini-3.5-flash-lite\\gemini__gemini-3.5-flash-lite\\astropy__astropy-14995\\report.json",
+    "f2p_passed": 1,
+    "f2p_total": 1,
+    "p2p_passed": 179,
+    "p2p_total": 179
+  }
+}

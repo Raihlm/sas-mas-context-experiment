@@ -1,0 +1,27 @@
+{
+  "instance_id": "django__django-11133",
+  "run": {
+    "condition": "sas",
+    "model": "gemini/gemini-3.1-flash-lite",
+    "exit_status": "Submitted",
+    "patch_nonempty": true,
+    "api_calls": 45,
+    "tokens_in": 464720,
+    "tokens_out": 3124,
+    "tokens_total": 467844,
+    "peak_prompt_tokens": 15575,
+    "calls_without_usage": 0,
+    "cost": 0.064256,
+    "wall_seconds": 306.4
+  },
+  "evaluation": {
+    "eval_state": "resolved",
+    "resolved": true,
+    "patch_applied": true,
+    "report": "eval\\logs\\run_evaluation\\screening-gemini-3.1-flash-lite\\gemini__gemini-3.1-flash-lite\\django__django-11133\\report.json",
+    "f2p_passed": 1,
+    "f2p_total": 1,
+    "p2p_passed": 64,
+    "p2p_total": 64
+  }
+}

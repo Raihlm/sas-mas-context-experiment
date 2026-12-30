@@ -1,0 +1,21 @@
+{
+  "instance_id": "pydata__xarray-4687",
+  "run": {
+    "condition": "sas",
+    "model": "gemini/gemini-3.5-flash-lite",
+    "exit_status": "RateLimitError",
+    "patch_nonempty": false,
+    "api_calls": 4,
+    "tokens_in": 8533,
+    "tokens_out": 97,
+    "tokens_total": 8630,
+    "peak_prompt_tokens": 3010,
+    "calls_without_usage": 0,
+    "cost": 0.002802,
+    "wall_seconds": 267.6
+  },
+  "evaluation": {
+    "eval_state": "empty_patch",
+    "resolved": false
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "instance_id": "psf__requests-1142",
+  "run": {
+    "condition": "sas",
+    "model": "gemini/gemini-3.1-flash-lite",
+    "exit_status": "Submitted",
+    "patch_nonempty": true,
+    "api_calls": 44,
+    "tokens_in": 455457,
+    "tokens_out": 3373,
+    "tokens_total": 458830,
+    "peak_prompt_tokens": 15168,
+    "calls_without_usage": 0,
+    "cost": 0.053356,
+    "wall_seconds": 194.9
+  },
+  "evaluation": {
+    "eval_state": "unresolved",
+    "resolved": false,
+    "patch_applied": true,
+    "report": "eval\\logs\\run_evaluation\\screening-gemini-3.1-flash-lite\\gemini__gemini-3.1-flash-lite\\psf__requests-1142\\report.json",
+    "f2p_passed": 0,
+    "f2p_total": 1,
+    "p2p_passed": 5,
+    "p2p_total": 5
+  }
+}

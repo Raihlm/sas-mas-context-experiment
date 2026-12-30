@@ -1,0 +1,18 @@
+{
+  "condition": "sas",
+  "instances": "data\\screening_20.json",
+  "model": "gemini/gemini-3.1-flash-lite",
+  "out": "results\\runs\\screening\\gemini-3.1-flash-lite",
+  "token_budget": "0",
+  "step_limit": "250",
+  "cost_limit": "3.0",
+  "temperature": "0.0",
+  "workers": "1",
+  "free": "True",
+  "model_kwargs": "{}",
+  "local": "None",
+  "redo": "False",
+  "limit": "0",
+  "no_pull": "False",
+  "pull_timeout": "1800"
+}

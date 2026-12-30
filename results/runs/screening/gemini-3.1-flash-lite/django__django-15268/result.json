@@ -1,0 +1,21 @@
+{
+  "instance_id": "django__django-15268",
+  "run": {
+    "condition": "sas",
+    "model": "gemini/gemini-3.1-flash-lite",
+    "exit_status": "LimitsExceeded",
+    "patch_nonempty": false,
+    "api_calls": 250,
+    "tokens_in": 10961061,
+    "tokens_out": 16801,
+    "tokens_total": 10977862,
+    "peak_prompt_tokens": 76013,
+    "calls_without_usage": 0,
+    "cost": 0.773591,
+    "wall_seconds": 4416.5
+  },
+  "evaluation": {
+    "eval_state": "empty_patch",
+    "resolved": false
+  }
+}

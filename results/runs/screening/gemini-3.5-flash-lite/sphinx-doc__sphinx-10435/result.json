@@ -1,0 +1,21 @@
+{
+  "instance_id": "sphinx-doc__sphinx-10435",
+  "run": {
+    "condition": "sas",
+    "model": "gemini/gemini-3.5-flash-lite",
+    "exit_status": "RateLimitError",
+    "patch_nonempty": false,
+    "api_calls": 1,
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "tokens_total": 0,
+    "peak_prompt_tokens": 0,
+    "calls_without_usage": 0,
+    "cost": 0.0,
+    "wall_seconds": 249.7
+  },
+  "evaluation": {
+    "eval_state": "empty_patch",
+    "resolved": false
+  }
+}

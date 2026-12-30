@@ -1,0 +1,21 @@
+instance_id,exit_status,api_calls,tokens_total,eval_state,score,result
+astropy__astropy-14995,Submitted,61,1501376,resolved,F2P 1/1  P2P 179/179,astropy__astropy-14995/result.json
+django__django-10554,Submitted,50,771630,empty_patch,,django__django-10554/result.json
+django__django-11095,Submitted,33,373889,resolved,F2P 1/1  P2P 19/19,django__django-11095/result.json
+django__django-11133,Submitted,67,1118383,resolved,F2P 1/1  P2P 64/64,django__django-11133/result.json
+django__django-11848,Submitted,54,782408,resolved,F2P 2/2  P2P 43/43,django__django-11848/result.json
+django__django-13121,Submitted,196,5522813,resolved,F2P 1/1  P2P 168/168,django__django-13121/result.json
+django__django-13809,Submitted,70,1441237,resolved,F2P 1/1  P2P 245/245,django__django-13809/result.json
+django__django-13820,Submitted,20,98810,resolved,F2P 1/1  P2P 24/24,django__django-13820/result.json
+django__django-14017,Submitted,71,879196,resolved,F2P 2/2  P2P 147/147,django__django-14017/result.json
+django__django-14608,Submitted,64,1503060,resolved,F2P 4/4  P2P 394/394,django__django-14608/result.json
+django__django-14787,Submitted,40,451330,resolved,F2P 1/1  P2P 20/20,django__django-14787/result.json
+django__django-15268,Submitted,130,4359192,resolved,F2P 3/3  P2P 130/130,django__django-15268/result.json
+django__django-15916,Submitted,58,787993,unresolved,F2P 1/2  P2P 149/149,django__django-15916/result.json
+psf__requests-1142,Submitted,73,1183607,empty_patch,,psf__requests-1142/result.json
+pydata__xarray-4687,RateLimitError,4,8630,empty_patch,,pydata__xarray-4687/result.json
+scikit-learn__scikit-learn-13142,RateLimitError,1,0,empty_patch,,scikit-learn__scikit-learn-13142/result.json
+sphinx-doc__sphinx-10435,RateLimitError,1,0,empty_patch,,sphinx-doc__sphinx-10435/result.json
+sphinx-doc__sphinx-9591,RateLimitError,1,0,empty_patch,,sphinx-doc__sphinx-9591/result.json
+sympy__sympy-13031,RateLimitError,1,0,empty_patch,,sympy__sympy-13031/result.json
+sympy__sympy-23950,RateLimitError,1,0,empty_patch,,sympy__sympy-23950/result.json

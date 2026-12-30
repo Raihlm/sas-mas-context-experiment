@@ -1,0 +1,27 @@
+{
+  "instance_id": "sympy__sympy-23950",
+  "run": {
+    "condition": "sas",
+    "model": "gemini/gemini-3.1-flash-lite",
+    "exit_status": "Submitted",
+    "patch_nonempty": true,
+    "api_calls": 77,
+    "tokens_in": 909901,
+    "tokens_out": 6615,
+    "tokens_total": 916516,
+    "peak_prompt_tokens": 21537,
+    "calls_without_usage": 0,
+    "cost": 0.083271,
+    "wall_seconds": 347.3
+  },
+  "evaluation": {
+    "eval_state": "unresolved",
+    "resolved": false,
+    "patch_applied": true,
+    "report": "eval\\logs\\run_evaluation\\screening-gemini-3.1-flash-lite\\gemini__gemini-3.1-flash-lite\\sympy__sympy-23950\\report.json",
+    "f2p_passed": 0,
+    "f2p_total": 1,
+    "p2p_passed": 4,
+    "p2p_total": 4
+  }
+}

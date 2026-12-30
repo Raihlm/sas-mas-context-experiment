@@ -1,0 +1,21 @@
+{
+  "instance_id": "psf__requests-1142",
+  "run": {
+    "condition": "sas",
+    "model": "gemini/gemini-3.5-flash-lite",
+    "exit_status": "Submitted",
+    "patch_nonempty": false,
+    "api_calls": 73,
+    "tokens_in": 1180801,
+    "tokens_out": 2806,
+    "tokens_total": 1183607,
+    "peak_prompt_tokens": 25996,
+    "calls_without_usage": 0,
+    "cost": 0.098413,
+    "wall_seconds": 384.1
+  },
+  "evaluation": {
+    "eval_state": "empty_patch",
+    "resolved": false
+  }
+}

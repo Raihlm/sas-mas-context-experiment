@@ -1,0 +1,6 @@
+instance_id,condition,model,exit_status,patch_nonempty,api_calls,tokens_in,tokens_out,tokens_total,peak_prompt_tokens,calls_without_usage,cost,wall_seconds
+astropy__astropy-14995,sas,gemini/gemini-3.1-flash-lite,Submitted,True,22,252470,2659,255129,15414,0,0.031476,171.6
+django__django-10554,sas,gemini/gemini-3.1-flash-lite,Submitted,True,79,1833836,14452,1848288,35961,0,0.140903,526.3
+django__django-11095,sas,gemini/gemini-3.1-flash-lite,Submitted,True,20,128627,3268,131895,9377,0,0.021721,38.4
+django__django-11133,sas,gemini/gemini-3.1-flash-lite,Submitted,True,38,329305,1897,331202,12252,0,0.03897,131.6
+django__django-11848,sas,gemini/gemini-3.1-flash-lite,Submitted,True,23,122442,4211,126653,8486,0,0.029755,188.5

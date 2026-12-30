@@ -1,0 +1,21 @@
+{
+  "instance_id": "astropy__astropy-14995",
+  "run": {
+    "condition": "sas",
+    "model": "gemini/gemini-3.1-flash-lite",
+    "exit_status": "RepeatedFormatError",
+    "patch_nonempty": false,
+    "api_calls": 40,
+    "tokens_in": 596822,
+    "tokens_out": 199990,
+    "tokens_total": 796812,
+    "peak_prompt_tokens": 20905,
+    "calls_without_usage": 0,
+    "cost": 0.35267,
+    "wall_seconds": 528.9
+  },
+  "evaluation": {
+    "eval_state": "empty_patch",
+    "resolved": false
+  }
+}
