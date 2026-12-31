@@ -22,3 +22,13 @@ sphinx-doc__sphinx-10435,sas,gemini/gemini-3.5-flash-lite,RateLimitError,False,1
 sphinx-doc__sphinx-9591,sas,gemini/gemini-3.5-flash-lite,RateLimitError,False,1,0,0,0,0,0,0.0,249.6
 sympy__sympy-13031,sas,gemini/gemini-3.5-flash-lite,RateLimitError,False,1,0,0,0,0,0,0.0,249.6
 sympy__sympy-23950,sas,gemini/gemini-3.5-flash-lite,RateLimitError,False,1,0,0,0,0,0,0.0,249.7
+pydata__xarray-4687,sas,gemini/gemini-3.5-flash-lite,RateLimitError,False,1,0,0,0,0,0,0.0,251.8
+scikit-learn__scikit-learn-13142,sas,gemini/gemini-3.5-flash-lite,RateLimitError,False,1,0,0,0,0,0,0.0,249.7
+pydata__xarray-4687,sas,gemini/gemini-3.5-flash-lite,Submitted,False,140,4691221,9381,4700602,59850,0,0.26386,1995.5
+scikit-learn__scikit-learn-13142,sas,gemini/gemini-3.5-flash-lite,Submitted,True,35,544803,13123,557926,30806,0,0.078796,260.4
+sphinx-doc__sphinx-10435,sas,gemini/gemini-3.5-flash-lite,Submitted,True,93,1836339,7399,1843738,37060,0,0.14547,794.8
+sphinx-doc__sphinx-9591,sas,gemini/gemini-3.5-flash-lite,Submitted,False,156,4061970,10680,4072650,43372,0,0.254382,1551.5
+sympy__sympy-13031,sas,gemini/gemini-3.5-flash-lite,RateLimitError,False,74,1547537,28239,1575776,44557,0,0.165526,912.1
+sympy__sympy-23950,sas,gemini/gemini-3.5-flash-lite,RateLimitError,False,1,0,0,0,0,0,0.0,249.7
+sympy__sympy-13031,sas,gemini/gemini-3.5-flash-lite,Submitted,False,59,785575,4822,790397,19606,0,0.078875,341.9
+sympy__sympy-23950,sas,gemini/gemini-3.5-flash-lite,Submitted,False,46,668578,9581,678159,27949,0,0.07853,306.6

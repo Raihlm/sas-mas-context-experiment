@@ -13,9 +13,9 @@ django__django-14787,Submitted,40,451330,resolved,F2P 1/1  P2P 20/20,django__dja
 django__django-15268,Submitted,130,4359192,resolved,F2P 3/3  P2P 130/130,django__django-15268/result.json
 django__django-15916,Submitted,58,787993,unresolved,F2P 1/2  P2P 149/149,django__django-15916/result.json
 psf__requests-1142,Submitted,73,1183607,empty_patch,,psf__requests-1142/result.json
-pydata__xarray-4687,RateLimitError,4,8630,empty_patch,,pydata__xarray-4687/result.json
-scikit-learn__scikit-learn-13142,RateLimitError,1,0,empty_patch,,scikit-learn__scikit-learn-13142/result.json
-sphinx-doc__sphinx-10435,RateLimitError,1,0,empty_patch,,sphinx-doc__sphinx-10435/result.json
-sphinx-doc__sphinx-9591,RateLimitError,1,0,empty_patch,,sphinx-doc__sphinx-9591/result.json
-sympy__sympy-13031,RateLimitError,1,0,empty_patch,,sympy__sympy-13031/result.json
-sympy__sympy-23950,RateLimitError,1,0,empty_patch,,sympy__sympy-23950/result.json
+pydata__xarray-4687,Submitted,140,4700602,empty_patch,,pydata__xarray-4687/result.json
+scikit-learn__scikit-learn-13142,Submitted,35,557926,resolved,F2P 2/2  P2P 54/54,scikit-learn__scikit-learn-13142/result.json
+sphinx-doc__sphinx-10435,Submitted,93,1843738,unresolved,F2P 0/1  P2P 74/74,sphinx-doc__sphinx-10435/result.json
+sphinx-doc__sphinx-9591,Submitted,156,4072650,empty_patch,,sphinx-doc__sphinx-9591/result.json
+sympy__sympy-13031,Submitted,59,790397,empty_patch,,sympy__sympy-13031/result.json
+sympy__sympy-23950,Submitted,46,678159,empty_patch,,sympy__sympy-23950/result.json

@@ -3,19 +3,25 @@
   "run": {
     "condition": "sas",
     "model": "gemini/gemini-3.5-flash-lite",
-    "exit_status": "RateLimitError",
-    "patch_nonempty": false,
-    "api_calls": 1,
-    "tokens_in": 0,
-    "tokens_out": 0,
-    "tokens_total": 0,
-    "peak_prompt_tokens": 0,
+    "exit_status": "Submitted",
+    "patch_nonempty": true,
+    "api_calls": 93,
+    "tokens_in": 1836339,
+    "tokens_out": 7399,
+    "tokens_total": 1843738,
+    "peak_prompt_tokens": 37060,
     "calls_without_usage": 0,
-    "cost": 0.0,
-    "wall_seconds": 249.7
+    "cost": 0.14547,
+    "wall_seconds": 794.8
   },
   "evaluation": {
-    "eval_state": "empty_patch",
-    "resolved": false
+    "eval_state": "unresolved",
+    "resolved": false,
+    "patch_applied": true,
+    "report": "eval\\logs\\run_evaluation\\screening-gemini-3.5-flash-lite\\gemini__gemini-3.5-flash-lite\\sphinx-doc__sphinx-10435\\report.json",
+    "f2p_passed": 0,
+    "f2p_total": 1,
+    "p2p_passed": 74,
+    "p2p_total": 74
   }
 }

@@ -3,16 +3,16 @@
   "run": {
     "condition": "sas",
     "model": "gemini/gemini-3.5-flash-lite",
-    "exit_status": "RateLimitError",
+    "exit_status": "Submitted",
     "patch_nonempty": false,
-    "api_calls": 4,
-    "tokens_in": 8533,
-    "tokens_out": 97,
-    "tokens_total": 8630,
-    "peak_prompt_tokens": 3010,
+    "api_calls": 140,
+    "tokens_in": 4691221,
+    "tokens_out": 9381,
+    "tokens_total": 4700602,
+    "peak_prompt_tokens": 59850,
     "calls_without_usage": 0,
-    "cost": 0.002802,
-    "wall_seconds": 267.6
+    "cost": 0.26386,
+    "wall_seconds": 1995.5
   },
   "evaluation": {
     "eval_state": "empty_patch",

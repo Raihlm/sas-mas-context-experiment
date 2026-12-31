@@ -13,9 +13,9 @@
   "local": "None",
   "redo": "False",
   "limit": "0",
-  "max_new": "10",
-  "rpm": "14.0",
-  "tpm": "240000",
+  "max_new": "6",
+  "rpm": "12.0",
+  "tpm": "180000",
   "eval_after": "True",
   "no_pull": "False",
   "pull_timeout": "1800"
